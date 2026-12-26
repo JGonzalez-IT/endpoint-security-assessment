@@ -1,78 +1,21 @@
-
 # Evidence Register
 
-## Overview
+This repository contains selected, sanitized photographs of observed technical outputs. Evidence IDs are preserved across the assessment to maintain traceability, including entries that are withheld or incomplete.
 
-This directory documents the technical evidence collected during an authorized physical endpoint security assessment, offline data recovery, media sanitization, and system restoration.
+| Phase | Evidence IDs |
+| --- | --- |
+| Original endpoint and selected recovery | E01–E07 |
+| ATA troubleshooting and logical disk cleanup | E08–E15 |
+| Reinstallation and preventive control validation | E16–E23 |
+| Boot recovery and certificate servicing | E24–E29 |
 
-Evidence was collected to support assessment findings, demonstrate technical methodology, and validate remediation activities.
+[Open the screenshot evidence register](screenshots/README.md) for image links and individual observations.
 
-## Evidence Inventory
+## Evidence handling
 
-| ID | Evidence Description | Result |
-|---|---|---|
-| E-01 | Physical storage device identification | Completed |
-| E-02 | Offline NTFS filesystem enumeration | Completed |
-| E-03 | Read-only filesystem mounting | Verified |
-| E-04 | Offline access to unencrypted user data | Confirmed |
-| E-05 | OneDrive cloud placeholder analysis | Completed |
-| E-06 | Locally available file recovery | 236 files recovered |
-| E-07 | SHA-256 file integrity verification | Passed |
-| E-08 | ATA security capability enumeration | Completed |
-| E-09 | Enhanced Secure Erase execution | Attempted |
-| E-10 | ATA command error and kernel log analysis | Completed |
-| E-11 | Post-sanitization partition inspection | No partitions detected |
-| E-12 | Filesystem signature inspection | No signatures detected |
-| E-13 | Hexadecimal disk inspection | Zero-filled sample |
-| E-14 | Full user-addressable disk comparison | Passed |
-| E-15 | Post-sanitization ATA security inspection | Unlocked |
-| E-16 | Windows 11 reinstallation | Initial setup reached |
-| E-17 | BitLocker implementation | Pending |
-| E-18 | Post-remediation offline access testing | Pending |
+- Excerpts are cropped from original photographs; opaque redactions remove identifying details and unrelated content. No command output has been generated or reconstructed. Image metadata has been stripped.
+- Recovered files, original photographs, recovery keys, filenames and individual file hashes are excluded. E07 is operator-reported; E09 is withheld; E18 remains incomplete.
+- Logical disk verification and source-file integrity verification are separate checks. They do not establish that a firmware-level erase succeeded or that the reinstalled device is protected.
+- The final assessment retains unresolved TPM protector, BitLocker, boot trust and platform-support findings.
 
-## Evidence Validation
-
-### Recovered File Integrity
-
-SHA-256 cryptographic hashes were used to compare 236 recovered files against their original readable source files.
-
-All 236 files passed integrity verification.
-
-### Storage Sanitization Verification
-
-- Storage capacity: 1 TB
-- Verified addressable bytes: 1,000,204,886,016
-- Verification method: Full byte-by-byte comparison against a zero-byte stream
-- Verification exit code: 0
-- Result: All exposed user-addressable bytes matched zero
-
-The initial ATA erase operation encountered command and device communication errors. Subsequent verification confirmed that the user-addressable storage was zero-filled.
-
-Verification does not independently establish sanitization of inaccessible or remapped physical sectors.
-
-## Evidence Handling
-
-Portfolio evidence must exclude:
-
-- Personal identifying information
-- Organizational identifiers
-- Usernames and credentials
-- Recovered documents and confidential information
-- Hardware serial numbers and unique device identifiers
-- Proprietary system information
-
-Only appropriately redacted and authorized evidence may be published.
-
-## Screenshots
-
-Approved screenshots will be organized in the `screenshots/` directory and referenced using their corresponding evidence identifiers.
-
-## Assessment Limitations
-
-This assessment was limited to the authorized endpoint and its locally accessible storage.
-
-Cloud-only files, inaccessible physical sectors, and external systems were outside the verified recovery and sanitization scope.
-
-## Final Validation
-
-Post-remediation testing will evaluate whether full-disk encryption prevents unauthorized offline access to synthetic test data.
+Keep original materials in approved restricted storage. Publication requires a separate disclosure review.
