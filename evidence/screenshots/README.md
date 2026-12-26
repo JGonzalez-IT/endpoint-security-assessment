@@ -26,7 +26,6 @@ This public-facing register excludes original photographs and recovered files. R
 | E18 | Post-remediation offline-access retest — not completed | Preventive controls not validated; no successful retest claimed. |
 | E19 | [Secure Boot configuration](E19-secure-boot.png) | Firmware settings displayed Secure Boot Enable and Legacy Support Disable. |
 | E20 | [TPM configuration](E20-tpm-status.png) | Firmware settings displayed TPM available and enabled. |
-
 | E21 | [TPM validation](E21-tpm-validation.png) | Windows TPM Management reports ready, specification 2.0. |
 | E22 | [TPM protector error](E22-tpm-protector-error.png) | TPM protector provisioning failed with 0x80310002. |
 | E23 | [Firmware baseline](E23-firmware-baseline.png) | AMI A0.11 firmware, UEFI, Secure Boot initially On, PCR7 Binding Not Possible. |
