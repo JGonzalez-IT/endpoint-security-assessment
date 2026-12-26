@@ -21,16 +21,26 @@ This public-facing register excludes original photographs and recovered files. R
 | E13 | [Initial byte verification](E14-full-disk-verification.png) | The excerpt shows zero-valued bytes in the first 4,096 bytes. |
 | E14 | [Full logical disk verification](E14-full-disk-verification.png) | Comparison of 1,000,204,886,016 user-addressable bytes against zero exited with status 0. |
 | E15 | [Final ATA status](E15-ata-final-status.png) | ATA security reported not enabled and not locked; frozen status is visible. |
-| E16 | Windows 11 installation — operator-reported | Windows setup reached the initial configuration screen; no excerpt included. |
-| E17 | Post-install BitLocker status — pending | Capture only after verifying protection and redacting any device/account identifiers. |
-| E18 | Post-remediation retest — pending | Document actual results after completing the retest. |
+| E16 | [Windows 11 setup](E16-windows-setup.png) | Initial Windows configuration reached; later desktop access observed. |
+| E17 | [Post-install BitLocker status](E17-post-install-bitlocker.png) | Secure Boot initially True; 100% used-space encryption, XTS-AES 128, but Protection Off. |
+| E18 | Post-remediation offline-access retest — not completed | Preventive controls not validated; no successful retest claimed. |
 | E19 | [Secure Boot configuration](E19-secure-boot.png) | Firmware settings displayed Secure Boot Enable and Legacy Support Disable. |
 | E20 | [TPM configuration](E20-tpm-status.png) | Firmware settings displayed TPM available and enabled. |
+
+| E21 | [TPM validation](E21-tpm-validation.png) | Windows TPM Management reports ready, specification 2.0. |
+| E22 | [TPM protector error](E22-tpm-protector-error.png) | TPM protector provisioning failed with 0x80310002. |
+| E23 | [Firmware baseline](E23-firmware-baseline.png) | AMI A0.11 firmware, UEFI, Secure Boot initially On, PCR7 Binding Not Possible. |
+| E24 | [Secure Boot violation](E24-secure-boot-violation.png) | Firmware rejected a boot signature after update/restart. |
+| E25 | [Storage diagnostics](E25-storage-diagnostics.png) | SMART and Short DST passed. |
+| E26 | [Secure Boot event list](E26-secure-boot-events.png) | Event list includes errors 1796, 1801, 1803 and warning 1800. |
+| E27 | [Certificate update errors](E27-certificate-update-errors.png) | Required signed KEK not found; attempted 2023 db updates failed. Device-signature details redacted. |
+| E28 | [Certificate name-presence check](E28-certificate-presence-check.png) | Windows UEFI CA 2023 string check False; Microsoft Windows Production PCA 2011 string check True. Limited name search only. |
+| E29 | [Secure Boot Recovery utility](E29-secure-boot-recovery-utility.png) | Recovery utility reported a Microsoft UEFI 2023 certificate already present and no changes required; this did not establish complete boot-trust remediation. |
 
 ## Evidence limitations
 
 - The logical zero comparison does not independently prove a successful ATA firmware erase or sanitization of inaccessible, remapped, or reserved sectors.
 - Firmware settings screenshots show the displayed configuration, not proof of post-install attestation.
 - Recovery and hash verification are reported separately; the public evidence does not contain file content, filenames, or individual hashes.
-- Do not characterize the installation as a completed hardening or remediation retest until those checks are performed.
+- Post-install BitLocker protection remained off and Secure Boot was temporarily disabled to restore bootability. Preventive hardening and E18 retest remain open.
 - Keep source photographs and any recovered documents in approved restricted storage. Do not commit them to this repository.
