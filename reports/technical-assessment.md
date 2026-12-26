@@ -1,608 +1,130 @@
+# Technical Assessment and Remediation Report
 
-# Detailed Technical Assessment
+## 1. Scope and methodology
 
-**Assessor:** Jeremy Gonzalez  
-**Date:** December 2026  
-**Assessment Type:** Authorized Physical Endpoint Security Assessment
+The assessment used authorized physical access to a retired Windows workstation. The original Windows volume was mounted read-only for inspection and authorized selected-file recovery. Original documents and identifying information are excluded from the repository. Subsequent destructive storage work occurred after the recovery and integrity checks, before Windows reinstallation. Post-install testing focused on storage encryption, TPM, UEFI Secure Boot, and boot reliability.
 
----
+Evidence IDs link to the [screenshot register](../evidence/screenshots/README.md). Observations reported by the operator but not corroborated by a published image are identified as such.
 
-## 1. Introduction
+## 2. Original endpoint: physical access and data exposure
 
-This document provides a detailed technical account of an 
-authorized security assessment conducted on a legacy Windows 
-desktop computer.
+| Check | Observation | Evidence |
+| --- | --- | --- |
+| Storage and partitions | Internal SATA disk and Windows/recovery partitions identified | E01–E02 |
+| Filesystem access | Original Windows volume mounted read-only in Ubuntu | E03 |
+| Encryption status | Fully decrypted, 0% encrypted, protection off | E04 |
+| Local/cloud storage distinction | OneDrive apparent size approximately 8.8 GB; allocated size approximately 136 MB | E05 |
+| Recovery | 236 selected files, approximately 139 MB | E06 |
+| Integrity | SHA-256 verification reported successful (exit status 0) by operator | E07 |
 
-The assessment focused on physical endpoint security, offline 
-filesystem exposure, authorized data recovery, cryptographic 
-integrity verification, and storage media sanitization.
+**Finding F-01 — Unprotected local data (High).** A Windows sign-in screen alone did not protect data at rest. The original volume was decrypted, enabling authorized offline access to its locally available content. The OneDrive size discrepancy does not demonstrate that cloud-only files were recovered. Selected recovery files were reportedly accessible after transfer to restricted authorized storage. Individual file hashes, filenames and original material are withheld.
 
-All identifying information has been anonymized.
+The appropriate control is effective data-at-rest encryption with protected key material plus secure physical handling and lifecycle management. The old logical data exposure was addressed by overwrite; the replacement configuration has not yet passed an independent offline-access retest.
 
-## 2. Assessment Environment
+## 3. Media sanitization and verification
 
-### Target Hardware
+ATA capabilities indicated support for enhanced security erase and a frozen security state (E08). A firmware erase was attempted, but successful completion was not established (E09). Kernel messages included ATA security lock and I/O/read errors (E10). The erase attempt is therefore not claimed as successful.
 
-| Component | Specification |
-|---|---|
-| Manufacturer | HP |
-| Form Factor | Desktop |
-| Storage Manufacturer | Western Digital |
-| Storage Type | Mechanical HDD |
-| Storage Interface | SATA |
-| Storage Capacity | 1 TB |
-| Rotational Speed | 7200 RPM |
-| Logical Sector Size | 512 bytes |
-| Physical Sector Size | 4096 bytes |
-| Boot Architecture | UEFI |
+After restoring normal access to the disk, the following logical checks were observed before Windows installation:
 
-### Assessment Environment
+| Verification | Result | Evidence |
+| --- | --- | --- |
+| Disk capacity | 1,000,204,886,016 bytes, approximately 931.51 GiB | E11 |
+| Partition enumeration | No partition entries visible | E11 |
+| Filesystem signature check | No signatures reported | E12 |
+| Initial byte check | First 4,096 bytes all zero | E13 |
+| Full logical comparison | Entire stated user-addressable range compared against zero; exit status 0 | E14 |
+| ATA security status | Not enabled, not locked; frozen | E15 |
 
-| Component | Specification |
-|---|---|
-| Operating System | Ubuntu Live |
-| Boot Media | USB |
-| USB Creation Tool | Rufus |
-| USB Creation Mode | ISO Image Mode |
-| Primary Interface | Linux Terminal |
-| Initial Filesystem Access | Read-Only |
+**Outcome:** The logical zero verification succeeded at that point in time. It does not prove a successful ATA firmware erase, removal of data from remapped/reserved/inaccessible areas, or compliance with a formal media sanitization or purge standard. Subsequent installation intentionally wrote new data to the drive.
 
-## 3. Physical Security Evaluation
+## 4. OS installation and hardware trust baseline
 
-### Objective
+Windows 11 Home installation reached initial setup (E16), then the operating system desktop. The post-install configuration was assessed using administrative PowerShell, Windows System Information, TPM Management and firmware settings.
 
-Determine whether physical access to the endpoint permitted 
-access to locally stored information independently of the 
-installed operating system's authentication mechanisms.
+| Component | Observed baseline |
+| --- | --- |
+| Processor | Intel Core i7-6700 |
+| Firmware | AMI A0.11, dated September 24, 2015 |
+| Motherboard | HP board 2B47 |
+| Boot mode | UEFI |
+| TPM | Intel TPM 2.0, manufacturer version 11.0.0.1173; ready |
+| Secure Boot | Initially enabled; PowerShell returned True |
+| PCR7 | Binding Not Possible |
 
-### Observations
+Evidence: E17, E19–E21, E23. The Windows 11 supported-processor list does not include the i7-6700; the OS installation alone is not evidence of supported platform status.
 
-The endpoint permitted booting from external USB media.
+## 5. BitLocker validation
 
-The Windows authentication mechanism remained intact; however, 
-the underlying storage was readable from an alternative 
-operating system.
+Administrative status output (E17) reported:
 
-No Windows account passwords were recovered or cracked during 
-the assessment.
+| Field | Observed value |
+| --- | --- |
+| Volume | C:, approximately 930.34 GB |
+| Encryption conversion | Used Space Only Encrypted |
+| Percentage encrypted | 100.0% |
+| Encryption method | XTS-AES 128 |
+| Protection status | Protection Off |
+| Lock status | Unlocked |
+| Listed key protector | Numerical Password |
 
-### Security Implication
+The operator reported seeing a recovery key in the personal Microsoft account. No recovery key value or ID is recorded; the matching protector ID was not independently verified.
 
-Operating system authentication alone did not prevent offline 
-access to locally stored information.
+A TPM protector provisioning attempt failed with error **0x80310002**, indicating a BIOS/TPM communication problem (E22). TPM Management separately reported that TPM 2.0 was ready (E21). This establishes that Windows recognized a TPM, but does not establish working TPM-backed encryption protection or the exact cause of the provisioning failure.
 
-This demonstrated the importance of full-volume encryption 
-and firmware-level security controls.
+**Finding F-02 — BitLocker protection not enforced (High, Open).** A 100% used-space encryption counter is not equivalent to Protection On. Do not consider offline confidentiality restored on the reinstalled system. PCR7 binding was also unavailable (E23); that observation is relevant to the platform trust assessment but does not independently prove the cause of the TPM error.
 
-## 4. Hardware Enumeration
+## 6. Secure Boot failure and boot recovery
 
-### Objective
+After an update and restart, the workstation displayed a Secure Boot Violation / invalid signature warning (E24). The firmware boot menu at one stage displayed only network boot entries. HP diagnostic SMART and short drive self-test returned Passed (E25); these limited tests do not eliminate all possible storage faults.
 
-Identify the internal storage device, partition layout, 
-filesystem types, and connected removable media.
+The operator inspected firmware boot configuration, restored boot device visibility during troubleshooting, and temporarily disabled Secure Boot while keeping the system in UEFI mode. Windows recovery media booted; Startup Repair was attempted, but no successful repair outcome was established. With Secure Boot restored, the signature error recurred; a Boot Device Not Found (3F0) message was also observed. Internal Windows subsequently booted with Secure Boot disabled.
 
-### Commands
+Bootability was restored, but this was a recovery workaround, **not closure of the security finding**. The precise failed boot component and causal relationship to the update were not established.
 
-```bash
-lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL
-```
+## 7. Certificate servicing investigation
 
-```bash
-lsblk -d -o NAME,SIZE,MODEL,SERIAL,ROTA,TRAN
-```
+Windows reported UEFICA2023Status = InProgress and UEFICA2023Error = 2147942750 (0x8007015E) during troubleshooting. The status code corresponds to a reboot-required condition; it is not proof of certificate installation. System event inspection showed:
 
-```bash
-sudo blkid /dev/sda3
-```
+| Event | Observed significance |
+| --- | --- |
+| 1800 | Servicing required a reboot |
+| 1801 | Secure Boot update not completed |
+| 1803 | A required platform-key-signed Key Exchange Key could not be found for the device |
+| 1796 | Updates to 3P UEFI CA 2023, Option ROM CA 2023 and Windows UEFI CA 2023 in the signature database failed; environment option not found |
 
-### Results
+E26 provides the event list and E27 provides the relevant detailed messages. These errors support a firmware/certificate servicing compatibility concern, but do not establish an exact hardware defect.
 
-The internal storage device was identified as a 1 TB SATA 
-mechanical hard drive.
+UEFI signature database reads succeeded (db: 4,591 bytes; KEK: 3,009 bytes). A text search of db returned False for Windows UEFI CA 2023 and True for Microsoft Windows Production PCA 2011 (E28). This is a limited name-presence check, not a complete cryptographic certificate-chain or revocation validation.
 
-The assessment environment identified the following original 
-partition layout:
+Microsoft Secure Boot Recovery Version 1.0 ran from prepared recovery media, reported that the database already contained a Microsoft UEFI 2023 certificate, and indicated no changes were required (E29). Following this, the operator reported that the Windows-specific name check still returned False. These observations concern potentially different certificate identities or checks. The recovery output alone does not prove that the required Windows certificate, KEK, boot manager, or full servicing sequence is correct.
 
-| Partition | Approximate Size | Purpose |
-|---|---|---|
-| /dev/sda1 | 360 MiB | EFI System Partition |
-| /dev/sda2 | 128 MiB | Microsoft Reserved Partition |
-| /dev/sda3 | 912.2 GiB | Windows NTFS Partition |
-| /dev/sda4 | 832 MiB | Recovery Partition |
-| /dev/sda5 | 18.1 GiB | Recovery Partition |
+The HP A0.20 firmware package was identified as a possible vendor lead for the board family, but its suitability for the exact configuration and ability to resolve the issue were not established; no firmware flash was performed as part of that investigation.
 
-The internal disk and external assessment media were 
-distinguished before performing storage operations.
+**Finding F-03 — Boot trust and certificate servicing unresolved (High, Open).** Secure Boot is temporarily disabled to permit booting. Investigate using supported vendor guidance; do not manually clear or replace platform keys based on these observations alone.
 
-Unique hardware identifiers have been excluded.
+**Finding F-04 — Unsupported Windows 11 processor (High for sensitive reuse, Open).** The installed OS is running on a platform outside the listed processor requirements. Prefer supported hardware rather than relying on firmware workarounds.
 
-## 5. Offline Filesystem Analysis
+## 8. Final disposition and validation criteria
 
-### Objective
+| Control | Current result | Closure criteria |
+| --- | --- | --- |
+| Original logical data removal | Verified before reinstallation | Preserve verification evidence; apply organization-approved disposal process where required |
+| Windows installation | Completed | Use a supported OS/hardware configuration for sensitive use |
+| TPM detection | TPM 2.0 ready | Confirm successful supported protector provisioning |
+| BitLocker | Protection Off at last verified check | Confirm Protection On, expected protector, and securely escrowed matching recovery key |
+| Secure Boot | Temporarily disabled | Confirm enabled and stable internal boot; validate boot certificate servicing using vendor-supported methods |
+| Offline-access retest | Not completed (E18) | Verify that a powered-off protected volume resists unauthorized offline reading |
+| Other endpoint controls | Not evaluated for closure | Validate patch state, endpoint protection, firewall and relevant baseline before reuse |
 
-Evaluate the accessibility and structure of the Windows 
-filesystem while minimizing modifications to the source media.
+Maintain the device as a restricted lab system without sensitive data or replace it with supported hardware. Do not claim production approval or complete endpoint hardening. The assessment is complete; the preventive controls and independent retest remain open.
 
-### Methodology
+## 9. Technical references
 
-The Windows NTFS partition was initially accessed in read-only 
-mode.
-
-The read-only mount configuration was independently verified 
-using the Linux mount inspection utility.
-
-### Validation Command
-
-```bash
-findmnt -S /dev/sda3
-```
-
-### Results
-
-The filesystem was readable without authenticating to the 
-installed Windows operating system.
-
-Multiple Windows user profiles were identified.
-
-For reporting purposes, these profiles are designated:
-
-- User A
-- User B
-
-The assessment examined profile directories, storage utilization, 
-and locally available file categories.
-
-No actual usernames or sensitive filenames are included in 
-this report.
-
-## 6. Storage Utilization Analysis
-
-### Objective
-
-Determine which directories contained locally stored 
-information and identify potential recovery targets.
-
-### Analysis Utilities
-
-```bash
-du -sh
-```
-
-```bash
-du -sh --apparent-size
-```
-
-```bash
-find . -type f | wc -l
-```
-
-### Observations
-
-User profile analysis identified locally stored documents, 
-desktop files, application data, and cloud synchronization 
-artifacts.
-
-Application data accounted for a significant portion of one 
-user profile's storage utilization.
-
-Cloud synchronization directories required additional 
-investigation because their reported logical sizes did not 
-necessarily represent physically available file contents.
-
-## 7. OneDrive Filesystem Artifact Analysis
-
-### Objective
-
-Differentiate locally available OneDrive files from cloud-only 
-placeholder files.
-
-### Initial Challenge
-
-The initial NTFS filesystem driver interpreted certain OneDrive 
-reparse points as unsupported symbolic link targets.
-
-This prevented normal traversal of the OneDrive directory.
-
-Windows filesystem inspection also identified cloud-related 
-reparse point tags.
-
-### Technical Investigation
-
-An alternative Linux NTFS driver was used to inspect the 
-directory structure while maintaining read-only source access.
-
-The alternative driver permitted enumeration of the OneDrive 
-directory and its associated filesystem artifacts.
-
-### Observed Reparse Point Tags
-
-- 0x9000601A
-- 0x9000701A
-
-These artifacts were associated with cloud synchronization 
-behavior.
-
-### Logical vs. Allocated Storage
-
-| Measurement | Result |
-|---|---|
-| Apparent OneDrive Size | Approximately 8.8 GiB |
-| Allocated OneDrive Storage | Approximately 136 MiB |
-
-The difference demonstrated that apparent file size was not 
-a reliable indicator of locally recoverable content.
-
-### Security and Recovery Implications
-
-Cloud-only placeholders did not contain all corresponding 
-file content on the local storage device.
-
-Offline filesystem access alone was insufficient to recover 
-the complete cloud-hosted dataset.
-
-## 8. Authorized Data Recovery
-
-### Objective
-
-Recover locally allocated files while preserving directory 
-structure and avoiding modification of the original source.
-
-### Methodology
-
-Files were evaluated using filesystem allocation information.
-
-Locally allocated files were copied to authorized removable 
-storage while retaining their relative directory paths.
-
-The original Windows filesystem remained read-only during 
-the recovery process.
-
-### Results
-
-| Recovery Metric | Result |
-|---|---|
-| Locally Allocated Source Files | 236 |
-| Recovered Files | 236 |
-| Recovered Storage Utilization | Approximately 139 MiB |
-| Directory Structure | Preserved |
-| Source Access | Read-Only |
-
-The recovered information was subsequently transferred to 
-secure, access-controlled storage.
-
-No recovered information is included in this repository.
-
-### Limitations
-
-Allocated storage alone does not guarantee that every file 
-contains complete or valid application-level content.
-
-The recovery was limited to locally readable files and did 
-not include cloud-only content.
-
-## 9. Cryptographic Integrity Verification
-
-### Objective
-
-Verify that recovered file contents matched their readable 
-source files.
-
-### Hashing Algorithm
-
-SHA-256
-
-SHA-256 produces a 256-bit cryptographic digest that can be 
-used to detect differences between file contents.
-
-### Verification Methodology
-
-A SHA-256 hash manifest was generated from the recovered 
-files.
-
-The manifest was then checked against the corresponding 
-original source files.
-
-### Verification Utilities
-
-```bash
-sha256sum
-```
-
-```bash
-sha256sum -c recovered-hashes.txt
-```
-
-The verification process returned an exit status of zero.
-
-### Results
-
-| Verification Metric | Result |
-|---|---|
-| Files Verified | 236 |
-| Matching Hashes | 236 |
-| Hash Mismatches | 0 |
-| Verification Success Rate | 100% |
-| Exit Status | 0 |
-
-This confirmed that the recovered copies matched the readable 
-source files at the byte level.
-
-The verification did not independently establish application-
-level validity or completeness of cloud-hosted content.
-
-The original hash manifest is excluded from publication.
-
-## 10. Media Sanitization Preparation
-
-### Objective
-
-Prepare the internal hard drive for authorized sanitization 
-following data recovery.
-
-### Preparation Activities
-
-- Confirmed the intended storage device.
-- Unmounted the Windows filesystem.
-- Inspected ATA security capabilities.
-- Identified supported erase mechanisms.
-- Disabled automatic system sleep.
-- Confirmed the drive's reported storage capacity.
-
-### ATA Inspection Command
-
-```bash
-sudo hdparm -I /dev/sda
-```
-
-### Initial ATA Security Observations
-
-| Attribute | Initial Status |
-|---|---|
-| ATA Security Supported | Yes |
-| ATA Security Enabled | No |
-| ATA Security Locked | No |
-| ATA Security Frozen | Initially Yes |
-| Enhanced Secure Erase Supported | Yes |
-| Estimated Erase Duration | 120 Minutes |
-
-## 11. ATA Enhanced Secure Erase Attempt
-
-### Objective
-
-Attempt firmware-level sanitization of the internal 
-mechanical hard drive.
-
-### Methodology
-
-The drive's ATA security capabilities were evaluated and 
-the supported enhanced erase mechanism was invoked.
-
-A temporary ATA password was used during the authorized 
-sanitization procedure.
-
-The temporary password and destructive command sequence 
-are excluded from this portfolio report.
-
-### Unexpected Behavior
-
-The erase operation produced an ambiguous SCSI sense-data 
-response.
-
-Subsequent inspection identified storage access errors 
-and inconsistent ATA security states.
-
-These observations prevented immediate confirmation that 
-the firmware erase operation had completed successfully.
-
-## 12. Hardware-Level Troubleshooting
-
-### Objective
-
-Determine the cause of the storage accessibility issues 
-and restore normal communication with the hard drive.
-
-### Diagnostic Command
-
-```bash
-sudo dmesg -T | grep -Ei \
-'ata[0-9]|sda|timeout|reset|failed|sense' | tail -60
-```
-
-### Observed Conditions
-
-- SATA link revalidation failures.
-- ATA security lock conditions.
-- Temporary zero-byte reported capacity.
-- Input/output errors.
-- Failed cache synchronization.
-- Access-denied storage responses.
-- SATA link renegotiation.
-
-### Representative Diagnostic Messages
-
-```text
-Security locked, setting capacity to zero
-revalidation failed
-I/O error, dev sda
-Synchronize Cache failed
-Access denied - no access rights
-```
-
-### Resolution
-
-Additional ATA security inspection and device reinitialization 
-were performed.
-
-The hard drive subsequently reported its original storage 
-capacity and became accessible for independent verification.
-
-The ambiguous firmware erase result was retained as an 
-assessment limitation rather than treated as a confirmed 
-successful operation.
-
-## 13. Post-Sanitization Verification
-
-### Objective
-
-Independently verify the condition of the user-addressable 
-storage rather than relying exclusively on the firmware 
-erase response.
-
-### Test 1: Storage Capacity
-
-```bash
-sudo fdisk -l /dev/sda
-```
-
-Result:
-
-```text
-Disk capacity: 1,000,204,886,016 bytes
-Logical sectors: 1,953,525,168
-Logical sector size: 512 bytes
-```
-
-The drive reported its original storage capacity.
-
-No partition table was detected.
-
-### Test 2: Filesystem Signature Inspection
-
-```bash
-sudo wipefs -n /dev/sda
-```
-
-Result:
-
-```text
-No output
-```
-
-No recognized filesystem or partition signatures were 
-detected by the utility.
-
-### Test 3: Raw Storage Inspection
-
-```bash
-sudo hexdump -C -n 4096 /dev/sda
-```
-
-Result:
-
-```text
-00000000  00 00 00 00 00 00 00 00
-*
-00001000
-```
-
-The first 4096 bytes contained zero values.
-
-This was an initial sample verification and did not 
-independently establish the condition of the entire disk.
-
-### Test 4: Full User-Addressable Storage Comparison
-
-```bash
-sudo cmp -n 1000204886016 /dev/sda /dev/zero
-```
-
-```bash
-echo $?
-```
-
-Result:
-
-```text
-0
-```
-
-The comparison verified that all 1,000,204,886,016 
-user-addressable bytes matched a zero-byte reference.
-
-### Test 5: Final ATA Security Verification
-
-```bash
-sudo hdparm -I /dev/sda | grep -A 12 'Security:'
-```
-
-### Final Observations
-
-| Verification | Result |
-|---|---|
-| Original Storage Capacity | Restored |
-| Partition Table | None Detected |
-| Filesystem Signatures | None Detected |
-| Initial Byte Inspection | Passed |
-| Full User-Addressable Comparison | Passed |
-| ATA Password Protection | Disabled |
-| ATA Lock Status | Unlocked |
-
-### Verification Limitations
-
-The full-disk comparison verified user-addressable storage.
-
-Inaccessible sectors, remapped sectors, and firmware-reserved 
-storage were not independently verified.
-
-The successful comparison does not independently establish 
-that the firmware enhanced erase command completed as 
-specified.
-
-No formal Purge-level sanitization determination is claimed.
-
-## 14. System Restoration
-
-### Objective
-
-Return the endpoint to an operational state following 
-storage sanitization.
-
-### Planned Validation
-
-- Complete Windows 11 installation.
-- Confirm successful operating system boot.
-- Inspect the newly created partition layout.
-- Evaluate storage health.
-- Verify TPM availability.
-- Verify Secure Boot status.
-- Evaluate BitLocker availability.
-
-### Current Status
-
-Windows 11 installation initiated.
-
-Final restoration and security validation remain pending.
-
-## 15. Technical Conclusion
-
-The assessment demonstrated that physical access to an 
-insufficiently protected endpoint can expose locally stored 
-information independently of operating system authentication.
-
-The assessment also demonstrated the importance of:
-
-- Read-only source examination.
-- Understanding cloud synchronization artifacts.
-- Preserving recovered file integrity.
-- Interpreting hardware-level diagnostic messages.
-- Independently verifying sanitization outcomes.
-- Documenting technical limitations.
-
-All 236 recovered OneDrive files passed SHA-256 integrity 
-verification.
-
-All user-addressable bytes of the internal hard drive 
-passed independent zero-byte comparison.
-
-The assessment findings support the implementation of 
-full-volume encryption, firmware protections, physical 
-security controls, and documented media lifecycle procedures.
-
-## 16. Disclosure
-
-This document represents an anonymized, authorized security 
-assessment.
-
-Sensitive information, actual user identities, credentials, 
-unique hardware identifiers, and recovered files have been 
-excluded from publication.
+- [Microsoft — BitLocker overview](https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/)
+- [Microsoft — Secure Boot DB and DBX variable update events](https://support.microsoft.com/en-us/servicing/os/windows/2022/06/secure-boot-db-and-dbx-variable-update-events)
+- [Microsoft — Secure Boot troubleshooting guide](https://support.microsoft.com/en-us/servicing/os/secure-boot/2026/03/secure-boot-troubleshooting-guide)
+- [Microsoft — Secure Boot registry settings for managed devices](https://support.microsoft.com/en-us/servicing/os/secure-boot/2025/09/registry-key-updates-for-secure-boot-windows-devices-with-it-managed-updates)
+- [Microsoft — Windows system error codes](https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-)
+- [Microsoft — Windows 11 supported Intel processors](https://learn.microsoft.com/en-us/windows-hardware/design/minimum/supported/windows-11-supported-intel-processors)
+- [HP — SoftPaq SP85633 release information (firmware research lead, not installed)](https://ftp.hp.com/pub/softpaq/sp85501-86000/sp85633.html)
